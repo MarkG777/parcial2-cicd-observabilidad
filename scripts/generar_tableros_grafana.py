@@ -42,10 +42,10 @@ SERVIDOR = tablero("servidor-ec2", "Servidor EC2 (CPU, RAM, ancho de banda, temp
         ('sum(rate(system_network_io_bytes_total{direction="receive", device!="lo"}[1m]))', "recibido"),
         ('sum(rate(system_network_io_bytes_total{direction="transmit", device!="lo"}[1m]))', "enviado")], 0, 8, unidad="Bps"),
     panel(4, "Disco en uso (/)", [('100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})', "disco")], 12, 8, unidad="percent"),
-    panel(5, "Temperatura del procesador", [("max(node_hwmon_temp_celsius) or max(node_thermal_zone_temp)", "temperatura")], 0, 16, 12, 8, unidad="celsius", tipo="stat",
-          descripcion="Lectura directa del sensor del sistema. Si dice 'Sin sensor' es porque la maquina virtual no expone ninguno; no se estima ni se simula.",
+    panel(5, "Temperatura del procesador", [("max(node_hwmon_temp_celsius > -40) or max(node_thermal_zone_temp > -40)", "temperatura")], 0, 16, 12, 8, unidad="celsius", tipo="stat",
+          descripcion="Lectura directa del sensor del sistema. Si dice 'Sin sensor' es porque la maquina virtual no expone ninguno; no se estima ni se simula. En la EC2 el disco virtual publica -273.1 (cero absoluto), valor que se descarta.",
           extra={"fieldConfig": {"defaults": {"unit": "celsius", "noValue": "Sin sensor"}, "overrides": []}}),
-    panel(6, "Sensores de temperatura detectados", [("(count(node_hwmon_temp_celsius) or vector(0)) + (count(node_thermal_zone_temp) or vector(0))", "sensores")], 12, 16, 12, 8, tipo="stat"),
+    panel(6, "Sensores de temperatura detectados", [("(count(node_hwmon_temp_celsius > -40) or vector(0)) + (count(node_thermal_zone_temp > -40) or vector(0))", "sensores")], 12, 16, 12, 8, tipo="stat"),
 ])
 
 

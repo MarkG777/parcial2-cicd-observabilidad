@@ -58,7 +58,7 @@ PIPELINE = [
     tabla(3, "Pruebas del pipeline: peticiones por endpoint (T.R., status code, timeouts)",
           "SELECT metodo, endpoint, status_code, count(*) AS peticiones, round(avg(tiempo_respuesta_ms), 2) AS tr_promedio_ms, "
           "round(max(tiempo_respuesta_ms), 2) AS tr_maximo_ms, sum(CASE WHEN timeout_agotado THEN 1 ELSE 0 END) AS timeouts "
-          "FROM \"pipeline_peticiones\" GROUP BY metodo, endpoint, status_code ORDER BY endpoint, metodo, status_code",
+          "FROM \"pipeline_peticiones\" WHERE endpoint <> 'n/a' GROUP BY metodo, endpoint, status_code ORDER BY endpoint, metodo, status_code",
           "pipeline_peticiones", ["endpoint", "metodo", "status_code", "peticiones", "tr_promedio_ms", "tr_maximo_ms", "timeouts"], (0, 18, 192, 12)),
 ]
 
@@ -116,15 +116,15 @@ TABLERO = {
 # ------------------------------------------------------------------ alertas
 ALERTAS = [
     ("api_errores_5xx", "app_logs", "logs", "La API respondio con error 5xx",
-     "SELECT * FROM \"app_logs\" WHERE evento='peticion' AND status_code >= 500"),
+     "SELECT _timestamp FROM \"app_logs\" WHERE evento='peticion' AND status_code >= 500"),
     ("api_latencia_alta", "app_logs", "logs", "Peticiones con tiempo de respuesta mayor a 1500 ms",
-     "SELECT * FROM \"app_logs\" WHERE evento='peticion' AND duracion_ms > 1500"),
+     "SELECT _timestamp FROM \"app_logs\" WHERE evento='peticion' AND duracion_ms > 1500"),
     ("api_accesos_fallidos", "app_logs", "logs", "Varios intentos de inicio de sesion fallidos",
-     "SELECT * FROM \"app_logs\" WHERE evento='login_fallido'"),
+     "SELECT _timestamp FROM \"app_logs\" WHERE evento='login_fallido'"),
     ("pipeline_fallido", "pipeline_ci", "logs", "Una ejecucion del pipeline fallo y el despliegue quedo bloqueado",
-     "SELECT * FROM \"pipeline_ci\" WHERE evento='pruebas' AND resultado='fallo'"),
+     "SELECT _timestamp FROM \"pipeline_ci\" WHERE evento='pruebas' AND resultado='fallo'"),
     ("servidor_memoria_alta", "system_memory_utilization", "metrics", "La memoria del servidor supera el 90 %",
-     "SELECT * FROM \"system_memory_utilization\" WHERE state='used' AND value > 0.9"),
+     "SELECT _timestamp FROM \"system_memory_utilization\" WHERE state='used' AND value > 0.9"),
 ]
 UMBRALES = {"api_accesos_fallidos": 10, "servidor_memoria_alta": 4}
 

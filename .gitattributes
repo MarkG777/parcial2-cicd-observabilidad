@@ -2,3 +2,4 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 Caddyfile text eol=lf
+*.cmd text eol=crlf

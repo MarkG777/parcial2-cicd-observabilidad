@@ -157,7 +157,7 @@
       "id": 5,
       "type": "stat",
       "title": "Temperatura del procesador",
-      "description": "Lectura directa del sensor del sistema. Si dice 'Sin sensor' es porque la maquina virtual no expone ninguno; no se estima ni se simula.",
+      "description": "Lectura directa del sensor del sistema. Si dice 'Sin sensor' es porque la maquina virtual no expone ninguno; no se estima ni se simula. En la EC2 el disco virtual publica -273.1 (cero absoluto), valor que se descarta.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -175,7 +175,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(node_hwmon_temp_celsius) or max(node_thermal_zone_temp)",
+          "expr": "max(node_hwmon_temp_celsius > -40) or max(node_thermal_zone_temp > -40)",
           "legendFormat": "temperatura"
         }
       ],
@@ -209,7 +209,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(count(node_hwmon_temp_celsius) or vector(0)) + (count(node_thermal_zone_temp) or vector(0))",
+          "expr": "(count(node_hwmon_temp_celsius > -40) or vector(0)) + (count(node_thermal_zone_temp > -40) or vector(0))",
           "legendFormat": "sensores"
         }
       ],

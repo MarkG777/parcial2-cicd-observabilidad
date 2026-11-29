@@ -3,6 +3,9 @@ Busca sensores de temperatura en el servidor y reporta a OpenObserve lo que encu
 
 No inventa lecturas: si la maquina no expone ningun sensor (caso normal en una instancia EC2
 virtualizada), el registro lo dice con sensor_disponible=false y sin ningun valor de grados.
+
+En la EC2 el disco virtual (nvme) publica una entrada que marca -273.1 grados (cero absoluto):
+es un valor de relleno, no una medicion, asi que toda lectura fuera de rango se descarta.
 """
 
 import base64
@@ -15,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 SYS = os.environ.get("RUTA_SYS", "/host/sys")
 INTERVALO = int(os.environ.get("INTERVALO_SEGUNDOS", "60"))
+RANGO_VALIDO_C = (-40.0, 150.0)  # fuera de este rango no puede ser la temperatura de un servidor encendido
 MEXICO = timezone(timedelta(hours=-6))  # Ciudad de Mexico: UTC-6 todo el ano
 
 
@@ -40,8 +44,14 @@ def leer_sensores():
     return lecturas
 
 
+def separar(lecturas):
+    """Divide las lecturas en validas y descartadas segun el rango fisicamente posible."""
+    validas = [(n, v) for n, v in lecturas if RANGO_VALIDO_C[0] < v < RANGO_VALIDO_C[1]]
+    return validas, [par for par in lecturas if par not in validas]
+
+
 def registro():
-    lecturas = leer_sensores()
+    lecturas, descartadas = separar(leer_sensores())
     base = {
         "timestamp_mx": datetime.now(MEXICO).isoformat(timespec="seconds"),
         "zonas_termicas": len(glob.glob(f"{SYS}/class/thermal/thermal_zone*")),
@@ -54,6 +64,9 @@ def registro():
         base["mensaje"] = "Lectura de sensor fisico"
     else:
         base["mensaje"] = "Sin sensor de temperatura: el servidor virtualizado no expone lecturas"
+        if descartadas:
+            detalle = ", ".join(f"{n}={v:.1f} C" for n, v in descartadas)
+            base["mensaje"] += f" (se descarto {detalle}: fuera de rango, no es una medicion)"
     return base
 
 

@@ -66,6 +66,12 @@ clona el repositorio, genera el `.env` del servidor y muestra los datos que se c
 
 ## Configuración en GitHub (Settings > Secrets and variables > Actions)
 
+En Windows (con `gh` autenticado) se registran todos con un solo comando, sin mostrar sus valores:
+
+```powershell
+.\scripts\configurar_secretos.cmd "C:\ruta\llave.pem" IP
+```
+
 | Tipo | Nombre | Contenido |
 |---|---|---|
 | Secreto | `EC2_HOST` | IP elástica del servidor |
@@ -83,3 +89,6 @@ El repositorio no contiene contraseñas, llaves ni direcciones del servidor.
 Las instancias EC2 virtualizadas no exponen sensores de temperatura. El sistema no estima ni simula lecturas:
 el contenedor `sensor-temperatura` revisa `/sys/class/thermal` y `/sys/class/hwmon` y registra
 `sensor_disponible=false` cuando no hay ninguno.
+
+En la instancia usada no hay zonas térmicas y la única entrada es la del disco virtual (`nvme`), que
+marca -273.1 °C (cero absoluto). Es un valor de relleno, por lo que el sensor y Grafana lo descartan.

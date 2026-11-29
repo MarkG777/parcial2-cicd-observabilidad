@@ -115,7 +115,7 @@ jobs:
           EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2.pem
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2.pem   # sin saltos de linea de Windows
           chmod 600 ~/.ssh/ec2.pem
           if [ -n "$EC2_KNOWN_HOSTS" ]; then printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else ssh-keyscan -H "$EC2_HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
