@@ -229,7 +229,7 @@ def seguir(base, sha, abrir_navegador=True):
     print(f"\nResultado del pipeline para {sha[:7]}: {datos['conclusion'].upper()}")
     despliegue = next((t["conclusion"] for t in datos["jobs"] if t["name"].startswith("Desplegar")), "skipped")
     if despliegue == "skipped":
-        print(f"DESPLIEGUE BLOQUEADO: el trabajo de SSH se omitio. El servidor sigue en la version {version}.")
+        print(f"DESPLIEGUE BLOQUEADO: el trabajo de SSH se omitio; el commit {sha[:7]} no llego al servidor (version actual: {version}).")
     elif despliegue == "success" and version == sha[:7]:
         print(f"DESPLEGADO: el servidor ya responde con la version {version}.")
     else:
