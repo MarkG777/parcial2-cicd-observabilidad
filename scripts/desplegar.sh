@@ -14,7 +14,7 @@ git checkout --quiet --force "$COMMIT"
 export APP_VERSION="${COMMIT:0:7}"
 docker compose --profile observabilidad up -d --build --remove-orphans
 # Los archivos de configuracion montados no recrean el contenedor al cambiar: se reinician a proposito
-docker compose --profile observabilidad restart frontend otel-collector prometheus grafana >/dev/null
+docker compose --profile observabilidad restart frontend otel-collector prometheus grafana sensor-temperatura >/dev/null
 
 echo "== esperando a la API"
 for _ in $(seq 1 40); do
