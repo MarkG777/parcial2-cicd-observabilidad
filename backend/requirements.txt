@@ -1,6 +1,7 @@
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
-sqlalchemy==2.1.9
+# se usa la serie 2.0: la instrumentacion de OpenTelemetry no admite 2.1 y no habria trazas de la base de datos
+sqlalchemy==2.0.58
 psycopg[binary]==3.3.9
 pyjwt==2.15.1
 bcrypt==5.0.0

@@ -51,53 +51,53 @@ PIPELINE = [
     tabla(1, "Ejecuciones del pipeline (pruebas)",
           "SELECT timestamp_mx, resultado, commit_corto, rama, usuario, pruebas_total, pruebas_fallidas, duracion_s, url_ejecucion "
           "FROM \"pipeline_ci\" WHERE evento='pruebas' ORDER BY _timestamp DESC",
-          "pipeline_ci", ["timestamp_mx", "resultado", "commit_corto", "rama", "usuario", "pruebas_total", "pruebas_fallidas", "duracion_s", "url_ejecucion"], (0, 0, 192, 10)),
+          "pipeline_ci", ["timestamp_mx", "resultado", "commit_corto", "rama", "usuario", "pruebas_total", "pruebas_fallidas", "duracion_s", "url_ejecucion"], (0, 0, 192, 20)),
     tabla(2, "Despliegues completados en EC2",
           "SELECT timestamp_mx, resultado, commit_corto, rama, usuario, servidor, duracion_s FROM \"pipeline_ci\" WHERE evento='despliegue' ORDER BY _timestamp DESC",
-          "pipeline_ci", ["timestamp_mx", "resultado", "commit_corto", "rama", "usuario", "servidor", "duracion_s"], (0, 10, 192, 8)),
+          "pipeline_ci", ["timestamp_mx", "resultado", "commit_corto", "rama", "usuario", "servidor", "duracion_s"], (0, 20, 192, 18)),
     tabla(3, "Pruebas del pipeline: peticiones por endpoint (T.R., status code, timeouts)",
           "SELECT metodo, endpoint, status_code, count(*) AS peticiones, round(avg(tiempo_respuesta_ms), 2) AS tr_promedio_ms, "
           "round(max(tiempo_respuesta_ms), 2) AS tr_maximo_ms, sum(CASE WHEN timeout_agotado THEN 1 ELSE 0 END) AS timeouts "
           "FROM \"pipeline_peticiones\" WHERE endpoint <> 'n/a' GROUP BY metodo, endpoint, status_code ORDER BY endpoint, metodo, status_code",
-          "pipeline_peticiones", ["endpoint", "metodo", "status_code", "peticiones", "tr_promedio_ms", "tr_maximo_ms", "timeouts"], (0, 18, 192, 12)),
+          "pipeline_peticiones", ["endpoint", "metodo", "status_code", "peticiones", "tr_promedio_ms", "tr_maximo_ms", "timeouts"], (0, 38, 192, 24)),
 ]
 
 APLICACION = [
     panel(4, "Peticiones por intervalo y por endpoint", "line",
           "SELECT histogram(_timestamp) AS momento, endpoint AS serie, count(*) AS peticiones FROM \"app_logs\" WHERE evento='peticion' "
-          "GROUP BY momento, serie ORDER BY momento", "app_logs", x=["momento"], y=["peticiones"], desglose=["serie"], posicion=(0, 0, 96, 10)),
+          "GROUP BY momento, serie ORDER BY momento", "app_logs", x=["momento"], y=["peticiones"], desglose=["serie"], posicion=(0, 0, 96, 18)),
     panel(5, "Tiempo de respuesta promedio por endpoint (ms)", "line",
           "SELECT histogram(_timestamp) AS momento, endpoint AS serie, round(avg(duracion_ms), 2) AS ms FROM \"app_logs\" WHERE evento='peticion' "
-          "GROUP BY momento, serie ORDER BY momento", "app_logs", x=["momento"], y=["ms"], desglose=["serie"], posicion=(96, 0, 96, 10), unidad="ms"),
+          "GROUP BY momento, serie ORDER BY momento", "app_logs", x=["momento"], y=["ms"], desglose=["serie"], posicion=(96, 0, 96, 18), unidad="ms"),
     panel(6, "Errores HTTP (4xx y 5xx) por status code", "bar",
           "SELECT histogram(_timestamp) AS momento, CAST(status_code AS VARCHAR) AS serie, count(*) AS errores FROM \"app_logs\" "
           "WHERE evento='peticion' AND status_code >= 400 GROUP BY momento, serie ORDER BY momento",
-          "app_logs", x=["momento"], y=["errores"], desglose=["serie"], posicion=(0, 10, 96, 10)),
+          "app_logs", x=["momento"], y=["errores"], desglose=["serie"], posicion=(0, 18, 96, 22)),
     tabla(7, "Ultimas peticiones (hora de Mexico)",
           "SELECT hora_mexico, metodo, endpoint, status_code, duracion_ms, severity FROM \"app_logs\" WHERE evento='peticion' ORDER BY _timestamp DESC",
-          "app_logs", ["hora_mexico", "metodo", "endpoint", "status_code", "duracion_ms", "severity"], (96, 10, 96, 10)),
+          "app_logs", ["hora_mexico", "metodo", "endpoint", "status_code", "duracion_ms", "severity"], (96, 18, 96, 22)),
     tabla(8, "Excepciones del sistema",
           "SELECT body, severity, ruta, trace_id FROM \"app_logs\" WHERE evento='excepcion' ORDER BY _timestamp DESC",
-          "app_logs", ["body", "severity", "ruta", "trace_id"], (0, 20, 192, 8)),
+          "app_logs", ["body", "severity", "ruta", "trace_id"], (0, 40, 192, 16)),
 ]
 
 SERVIDOR = [
     panel(9, "CPU del servidor (% en uso)", "line",
           "SELECT histogram(_timestamp) AS momento, round(100 * (1 - avg(value)), 2) AS uso FROM \"system_cpu_utilization\" WHERE state='idle' "
-          "GROUP BY momento ORDER BY momento", "system_cpu_utilization", "metrics", x=["momento"], y=["uso"], posicion=(0, 0, 96, 10), unidad="%"),
+          "GROUP BY momento ORDER BY momento", "system_cpu_utilization", "metrics", x=["momento"], y=["uso"], posicion=(0, 0, 96, 18), unidad="%"),
     panel(10, "Memoria RAM del servidor (% en uso)", "line",
           "SELECT histogram(_timestamp) AS momento, round(100 * avg(value), 2) AS uso FROM \"system_memory_utilization\" WHERE state='used' "
-          "GROUP BY momento ORDER BY momento", "system_memory_utilization", "metrics", x=["momento"], y=["uso"], posicion=(96, 0, 96, 10), unidad="%"),
+          "GROUP BY momento ORDER BY momento", "system_memory_utilization", "metrics", x=["momento"], y=["uso"], posicion=(96, 0, 96, 18), unidad="%"),
     panel(11, "Ancho de banda (bytes por segundo, recibido y enviado)", "line",
-          "sum by (direction) (rate(system_network_io{device!=\"lo\"}[2m]))", "system_network_io", "metrics", posicion=(0, 10, 96, 10),
+          "sum by (direction) (rate(system_network_io{device!=\"lo\"}[2m]))", "system_network_io", "metrics", posicion=(0, 18, 96, 22),
           promql=True, leyenda="{direction}", unidad="B/s"),
     tabla(12, "Temperatura del servidor (lectura del sensor)",
           "SELECT timestamp_mx, sensor_disponible, zonas_termicas, dispositivos_hwmon, mensaje FROM \"temperatura_servidor\" ORDER BY _timestamp DESC",
-          "temperatura_servidor", ["timestamp_mx", "sensor_disponible", "zonas_termicas", "dispositivos_hwmon", "mensaje"], (96, 10, 96, 10),
+          "temperatura_servidor", ["timestamp_mx", "sensor_disponible", "zonas_termicas", "dispositivos_hwmon", "mensaje"], (96, 18, 96, 22),
           descripcion="Solo se muestran grados si la maquina expone un sensor fisico. No se estiman ni se simulan lecturas."),
     tabla(13, "Alertas disparadas",
-          "SELECT alerta, stream, detalle, disparada_en FROM \"alertas_disparadas\" ORDER BY _timestamp DESC",
-          "alertas_disparadas", ["alerta", "stream", "detalle", "disparada_en"], (0, 20, 192, 8)),
+          "SELECT alerta, stream, detalle, disparada_en FROM \"alertas_disparadas\" WHERE alerta <> 'configuracion' ORDER BY _timestamp DESC",
+          "alertas_disparadas", ["alerta", "stream", "detalle", "disparada_en"], (0, 40, 192, 20)),
 ]
 
 TABLERO = {
@@ -110,7 +110,7 @@ TABLERO = {
         {"tabId": "servidor", "name": "Servidor EC2", "panels": SERVIDOR},
     ],
     "variables": {"list": [], "showDynamicFilters": False},
-    "defaultDatetimeDuration": {"type": "relative", "relativeTimePeriod": "1h"},
+    "defaultDatetimeDuration": {"type": "relative", "relativeTimePeriod": "3h"},
 }
 
 # ------------------------------------------------------------------ alertas
