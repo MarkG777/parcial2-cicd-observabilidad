@@ -64,6 +64,16 @@ ssh -i llave.pem ubuntu@IP "bash -s -- IP" < scripts/preparar_servidor.sh
 El script instala Docker, crea memoria de intercambio, detiene contenedores anteriores sin borrarlos,
 clona el repositorio, genera el `.env` del servidor y muestra los datos que se capturan en GitHub.
 
+## Demostración
+
+`demo.cmd` abre un menú para la presentación: revisa cada endpoint del servidor, genera tráfico, sube un
+commit con un error intencional (en un endpoint o en una pantalla), sube el commit que lo corrige, sigue la
+ejecución en GitHub Actions y comprueba qué versión quedó desplegada.
+
+```powershell
+.\demo.cmd
+```
+
 ## Configuración en GitHub (Settings > Secrets and variables > Actions)
 
 En Windows (con `gh` autenticado) se registran todos con un solo comando, sin mostrar sus valores:

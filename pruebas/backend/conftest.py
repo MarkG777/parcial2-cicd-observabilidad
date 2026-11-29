@@ -74,9 +74,12 @@ def limpiar_al_final(cliente):
     yield
     cliente.prueba = "limpieza"
     token = cliente.token(ADMIN_EMAIL, ADMIN_PASSWORD)
+    intentadas = set()  # cada cuenta se intenta borrar una vez: si el borrado falla, la limpieza igual termina
     while True:
         usuarios = cliente.llamar("GET", "/api/users", token=token, params={"buscar": "qa.", "por_pagina": 100}).json()["usuarios"]
-        if not usuarios:
+        pendientes = [u for u in usuarios if u["id"] not in intentadas]
+        if not pendientes:
             break
-        for usuario in usuarios:
+        for usuario in pendientes:
+            intentadas.add(usuario["id"])
             cliente.llamar("DELETE", f"/api/users/{usuario['id']}", token=token)

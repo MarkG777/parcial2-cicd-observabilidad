@@ -51,11 +51,14 @@ def api_apoyo():
     respuesta.raise_for_status()
     cliente.headers["Authorization"] = f"Bearer {respuesta.json()['access_token']}"
     yield cliente
+    intentadas = set()  # cada cuenta se intenta borrar una vez: si el borrado falla, la limpieza igual termina
     while True:
         usuarios = cliente.get("/api/users", params={"buscar": "ui.", "por_pagina": 100}).json()["usuarios"]
-        if not usuarios:
+        pendientes = [u for u in usuarios if u["id"] not in intentadas]
+        if not pendientes:
             break
-        for usuario in usuarios:
+        for usuario in pendientes:
+            intentadas.add(usuario["id"])
             cliente.delete(f"/api/users/{usuario['id']}")
     cliente.close()
 
