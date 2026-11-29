@@ -38,9 +38,28 @@ def preparar_base_de_datos(intentos: int = 30) -> None:
             registro.info("Administrador inicial creado", extra={"evento": "admin_inicial"})
 
 
+# Errores 4xx que se esperan durante el uso normal
+ERRORES_FRECUENTES = [("POST", "/api/auth/login", 401), ("POST", "/api/auth/register", 422), ("GET", "/api/auth/me", 401),
+                      ("GET", "/api/users", 401), ("GET", "no_encontrada", 404)]
+
+
+def iniciar_contadores_en_cero() -> None:
+    """Crea en cero los contadores de error antes de que ocurra el primero.
+
+    Prometheus calcula cuanto SUBIO un contador. Si la serie apareciera ya en 1, ese primer error no
+    contaria: la grafica quedaria en cero y la alerta de Grafana no se dispararia.
+    """
+    errores_del_servidor = [(metodo, ruta.path, 500) for ruta in router.routes for metodo in ruta.methods]
+    for metodo, endpoint, status_code in errores_del_servidor + ERRORES_FRECUENTES:
+        atributos = {"endpoint": endpoint, "metodo": metodo, "status_code": status_code}
+        contador_peticiones.add(0, atributos)
+        contador_errores.add(0, atributos)
+
+
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
     preparar_base_de_datos()
+    iniciar_contadores_en_cero()
     registro.info("API iniciada", extra={"evento": "inicio"})
     yield
     telemetry.apagar_telemetria()

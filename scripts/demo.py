@@ -11,6 +11,7 @@ Guion de la demostracion. Usa solo la biblioteca estandar de Python, mas git y g
   .\\demo.cmd estado                   ultimas ejecuciones de GitHub Actions y version desplegada
   .\\demo.cmd error500                 provoca una excepcion en la API (pide la contrasena de administrador)
   .\\demo.cmd abrir                    abre en el navegador las paginas que se van a mostrar
+  .\\demo.cmd crud                     prueba el CRUD completo en el servidor (pide la contrasena de administrador)
 
 Opciones: --si (no pide confirmacion), --sin-esperar (no sigue la ejecucion en GitHub),
 --sin-navegador (no abre la ejecucion en el navegador).
@@ -19,10 +20,12 @@ Opciones: --si (no pide confirmacion), --sin-esperar (no sigue la ejecucion en G
 import getpass
 import json
 import os
+import secrets
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from datetime import datetime, timedelta, timezone
@@ -147,18 +150,60 @@ def trafico(base, rondas=3):
     print("En 1 a 2 minutos revisa en OpenObserve: Dashboards > pestanas 'Aplicacion' y 'Servidor EC2'.")
 
 
-def error500(base):
-    titulo("EXCEPCION CONTROLADA EN LA API (log de excepcion, traza y alerta de errores 5xx)")
+def entrar_como_admin(base):
+    """Pide las credenciales a la persona (la contrasena no se muestra ni se guarda) y devuelve el token de sesion."""
     correo = input("Correo del administrador [admin@example.com]: ").strip() or "admin@example.com"
     clave = getpass.getpass("Contrasena del administrador (ADMIN_PASSWORD; no se muestra): ")
     estado, ms, texto, agotado = pedir(base, "POST", "/api/auth/login", {"email": correo, "password": clave})
     linea("POST", "/api/auth/login", estado, ms, agotado)
     if estado != 200:
         sys.exit("No se pudo iniciar sesion: revisa el correo y la contrasena.")
-    token = json.loads(texto)["access_token"]
+    return json.loads(texto)["access_token"]
+
+
+def error500(base):
+    titulo("EXCEPCION CONTROLADA EN LA API (log de excepcion, traza y alerta de errores 5xx)")
+    token = entrar_como_admin(base)
     estado, ms, texto, agotado = pedir(base, "GET", "/api/debug/error", token=token)
     linea("GET", "/api/debug/error", estado, ms, agotado, texto[:80])
     print("\nEn 1 a 2 minutos: OpenObserve > Dashboards > 'Aplicacion' (Excepciones del sistema) y 'Servidor EC2' (Alertas disparadas).")
+
+
+def crud(base):
+    titulo(f"CRUD DE USUARIOS EN EL SERVIDOR  {base}")
+    print("Se crea una cuenta temporal, se consulta, se modifica, se elimina y se comprueba que ya no exista.")
+    token = entrar_como_admin(base)
+    correo = f"demo.{secrets.token_hex(4)}@example.com"
+    datos = {"nombre": "Usuario De Demostracion", "email": correo, "password": "Tmp1" + secrets.token_urlsafe(12), "rol": "usuario"}
+    resultados, creado, eliminado = [], None, False
+
+    def paso(que, metodo, ruta, esperado, cuerpo=None, comprobar=None):
+        estado, ms, texto, agotado = pedir(base, metodo, ruta, cuerpo, token)
+        respuesta = json.loads(texto) if estado in (200, 201) else None
+        bien = estado == esperado and (comprobar is None or (respuesta is not None and comprobar(respuesta)))
+        resultados.append(bien)
+        plantilla = "/api/users/{id}" if ruta.startswith("/api/users/") else ruta.split("?")[0]
+        linea(metodo, plantilla, estado, ms, agotado, f"{'OK   ' if bien else 'FALLA'} esperado={esperado}  {que}")
+        return respuesta
+
+    try:
+        creado = paso("CREAR la cuenta temporal", "POST", "/api/users", 201, datos, lambda r: r["email"] == correo)
+        if not creado:
+            sys.exit("No se pudo crear la cuenta temporal; no se continua.")
+        ruta = f"/api/users/{creado['id']}"
+        paso("LEER: buscarla en la lista", "GET", f"/api/users?buscar={urllib.parse.quote(correo)}", 200,
+             comprobar=lambda r: r["total"] == 1 and r["usuarios"][0]["id"] == creado["id"])
+        paso("LEER: consultarla por su id", "GET", ruta, 200, comprobar=lambda r: r["nombre"] == datos["nombre"])
+        paso("ACTUALIZAR el nombre", "PUT", ruta, 200, {"nombre": "Usuario Modificado"}, lambda r: r["nombre"] == "Usuario Modificado")
+        paso("ELIMINAR la cuenta", "DELETE", ruta, 204)
+        eliminado = resultados[-1]
+        paso("COMPROBAR que ya no existe", "GET", ruta, 404)
+    finally:
+        if creado and not eliminado:
+            estado, _, _, _ = pedir(base, "DELETE", f"/api/users/{creado['id']}", token=token)
+            print(f"Limpieza de la cuenta temporal {correo}: status={estado}")
+    print(f"\nResultado del CRUD en el servidor: {sum(resultados)} de 6 pasos correctos. Version desplegada: {version_desplegada(base)}")
+    return sum(resultados) == 6
 
 
 # ------------------------------------------------------------------ git y GitHub Actions
@@ -314,10 +359,11 @@ MENU = """
   7) Ver ejecuciones de GitHub Actions y version desplegada
   8) Provocar un error 500
   9) Abrir en el navegador todo lo que se muestra
+ 10) Probar el CRUD en el servidor
   0) Salir
 """
 OPCIONES_MENU = {"1": ["revisar"], "2": ["trafico"], "3": ["fallo", "endpoint"], "4": ["fallo", "visual"], "5": ["correcto"],
-                 "6": ["preparar"], "7": ["estado"], "8": ["error500"], "9": ["abrir"]}
+                 "6": ["preparar"], "7": ["estado"], "8": ["error500"], "9": ["abrir"], "10": ["crud"]}
 
 
 def despachar(base, palabras, opciones):
@@ -327,7 +373,7 @@ def despachar(base, palabras, opciones):
         "fallo": lambda: hacer_fallo(base, resto[0] if resto else "", opciones),
         "correcto": lambda: hacer_correcto(base, opciones),
         "preparar": lambda: preparar(base, resto[0] if resto else "endpoint", opciones),
-        "estado": lambda: estado(base), "abrir": lambda: abrir(base),
+        "estado": lambda: estado(base), "abrir": lambda: abrir(base), "crud": lambda: crud(base),
     }
     if orden not in acciones:
         sys.exit(__doc__)
