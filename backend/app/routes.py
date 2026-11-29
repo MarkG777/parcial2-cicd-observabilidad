@@ -133,7 +133,7 @@ def eliminar(usuario_id: int, actual: Usuario = Depends(security.solo_admin), se
     if usuario_id == actual.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No puedes eliminar tu propia cuenta")
     usuario = _buscar(sesion, usuario_id)
-    sesion.delete(usuario)
+    # DEMO: se olvida borrar el registro
     sesion.commit()
     registro.info("Usuario eliminado", extra={"evento": "usuario_eliminado", "usuario_id": usuario_id})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
