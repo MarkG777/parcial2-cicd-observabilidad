@@ -52,6 +52,18 @@ pytest pruebas/backend
 pytest pruebas/frontend
 ```
 
+## Preparar el servidor (una sola vez)
+
+La instancia necesita una IP elástica, un disco de al menos 20 GB y los puertos 22, 80 y 443 abiertos.
+Desde la carpeta del proyecto:
+
+```bash
+ssh -i llave.pem ubuntu@IP "bash -s -- IP" < scripts/preparar_servidor.sh
+```
+
+El script instala Docker, crea memoria de intercambio, detiene contenedores anteriores sin borrarlos,
+clona el repositorio, genera el `.env` del servidor y muestra los datos que se capturan en GitHub.
+
 ## Configuración en GitHub (Settings > Secrets and variables > Actions)
 
 | Tipo | Nombre | Contenido |
