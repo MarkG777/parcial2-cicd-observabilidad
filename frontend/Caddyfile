@@ -1,0 +1,36 @@
+# Frontend: sirve las pantallas y es la unica puerta de entrada (puertos 80 y 443).
+# Si SITE_ADDRESS es un nombre de dominio, Caddy obtiene el certificado HTTPS automaticamente.
+{
+	admin off
+}
+
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	redir /grafana /grafana/
+	handle /grafana/* {
+		reverse_proxy grafana:3000
+	}
+
+	redir /o2 /o2/
+	handle /o2/* {
+		reverse_proxy openobserve:5080
+	}
+
+	handle {
+		root * /srv/sitio
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,87 @@
+# OpenTelemetry Collector: recibe la telemetria de la API y mide el servidor.
+# Envia todo a OpenObserve y expone las metricas para Prometheus.
+extensions:
+  basic_auth/openobserve:
+    client_auth:
+      username: ${env:ZO_ROOT_USER_EMAIL}
+      password: ${env:ZO_ROOT_USER_PASSWORD}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+  host_metrics:
+    collection_interval: 15s
+    root_path: /hostfs
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      load:
+      network:
+      disk:
+      filesystem:
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+        exclude_fs_types:
+          match_type: strict
+          fs_types: [overlay, tmpfs, devtmpfs, squashfs, proc, sysfs, cgroup, cgroup2]
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 200
+  resource/servidor:
+    attributes:
+      - key: host.name
+        value: ec2-parcial2
+        action: upsert
+  batch:
+    timeout: 5s
+
+exporters:
+  otlp_http/logs:
+    endpoint: http://openobserve:5080/o2/api/default
+    auth:
+      authenticator: basic_auth/openobserve
+    headers:
+      stream-name: app_logs
+  otlp_http/trazas_y_metricas:
+    endpoint: http://openobserve:5080/o2/api/default
+    auth:
+      authenticator: basic_auth/openobserve
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_constant_labels:
+      included: ["host.name", "service.version"]
+
+service:
+  extensions: [basic_auth/openobserve]
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/trazas_y_metricas]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/logs]
+    metrics/aplicacion:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/trazas_y_metricas, prometheus]
+    metrics/servidor:
+      receivers: [host_metrics]
+      processors: [memory_limiter, resource/servidor, batch]
+      exporters: [otlp_http/trazas_y_metricas, prometheus]

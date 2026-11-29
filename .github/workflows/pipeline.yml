@@ -1,0 +1,146 @@
+name: CI-CD Parcial 2
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  TZ: America/Mexico_City          # los logs del pipeline usan la hora de Mexico
+  BASE_URL: http://localhost:8080  # la aplicacion se levanta en el propio runner para probarla
+  TIMEOUT_SEGUNDOS: "5"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  # ------------------------------------------------------------------ 1. BACKEND
+  pruebas-backend:
+    name: Pruebas backend (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pruebas/requirements.txt }
+      - name: Instalar herramientas de prueba
+        run: pip install -r pruebas/requirements.txt
+      - name: Levantar base de datos, API y frontend en contenedores
+        run: |
+          python scripts/generar_env.py
+          OTEL_ENDPOINT= docker compose up -d --build --wait db api frontend
+          date '+Contenedores listos: %Y-%m-%d %H:%M:%S %Z'
+      - name: Pruebas de backend (cada peticion muestra hora MX, status code, T.R. y timeout)
+        run: pytest pruebas/backend --junitxml=resultados/junit_backend.xml --html=resultados/reporte_backend.html --self-contained-html
+      - name: Logs de la API (si algo fallo)
+        if: failure()
+        run: docker compose logs api --tail 80
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resultados-backend, path: resultados/, if-no-files-found: warn }
+
+  # ------------------------------------------------------------------ 2. FRONTEND
+  pruebas-frontend:
+    name: Pruebas frontend (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pruebas/requirements.txt }
+      - name: Instalar Playwright y el navegador
+        run: |
+          pip install -r pruebas/requirements.txt
+          playwright install --with-deps chromium
+      - name: Levantar base de datos, API y frontend en contenedores
+        run: |
+          python scripts/generar_env.py
+          OTEL_ENDPOINT= docker compose up -d --build --wait db api frontend
+      - name: Pruebas de frontend con Playwright
+        run: >-
+          pytest pruebas/frontend --junitxml=resultados/junit_frontend.xml
+          --html=resultados/reporte_frontend.html --self-contained-html
+          --screenshot=only-on-failure --tracing=retain-on-failure --output=resultados/playwright
+      - name: Logs de la API (si algo fallo)
+        if: failure()
+        run: docker compose logs api --tail 80
+      - name: Guardar reportes, capturas y trazas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resultados-frontend, path: resultados/, if-no-files-found: warn }
+
+  # ------------------------------------------------------------------ 3. TRAZABILIDAD (pase o falle)
+  trazabilidad:
+    name: Registrar resultado en OpenObserve
+    needs: [pruebas-backend, pruebas-frontend]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { path: artefactos, pattern: resultados-* }
+      - name: Enviar resultado, commit, rama y usuario (API HTTP/JSON)
+        env:
+          OPENOBSERVE_URL: ${{ secrets.OPENOBSERVE_URL }}
+          OPENOBSERVE_USER: ${{ secrets.OPENOBSERVE_USER }}
+          OPENOBSERVE_PASSWORD: ${{ secrets.OPENOBSERVE_PASSWORD }}
+          MENSAJE_COMMIT: ${{ github.event.head_commit.message }}
+        run: >-
+          python scripts/reportar_pipeline.py pruebas --carpeta artefactos
+          --backend "${{ needs.pruebas-backend.result }}" --frontend "${{ needs.pruebas-frontend.result }}"
+
+  # ------------------------------------------------------------------ 4. DESPLIEGUE (solo si TODO paso)
+  desplegar:
+    name: Desplegar en AWS EC2 por SSH
+    needs: [pruebas-backend, pruebas-frontend, trazabilidad]
+    # Si cualquier prueba falla, este trabajo se omite: nunca se abre la conexion SSH.
+    if: >-
+      ${{ !cancelled() && needs.pruebas-backend.result == 'success' && needs.pruebas-frontend.result == 'success'
+      && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DESPLIEGUE_ACTIVO == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency: { group: despliegue-ec2, cancel-in-progress: false }
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      URL_PUBLICA: ${{ vars.URL_PUBLICA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Preparar la llave SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2.pem
+          chmod 600 ~/.ssh/ec2.pem
+          if [ -n "$EC2_KNOWN_HOSTS" ]; then printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -H "$EC2_HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+      - name: Actualizar los contenedores en la EC2
+        id: ssh
+        run: |
+          echo "inicio=$(date +%s)" >> "$GITHUB_OUTPUT"
+          ssh -i ~/.ssh/ec2.pem -o ConnectTimeout=20 "ubuntu@$EC2_HOST" "bash -s -- '$GITHUB_SHA'" < scripts/desplegar.sh
+      - name: Comprobar el sitio publicado
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$URL_PUBLICA/api/health" | tee salud.json | grep -q "\"version\":\"${GITHUB_SHA::7}\""; then
+              echo; echo "La nueva version ya responde"; exit 0
+            fi
+            sleep 5
+          done
+          echo "La nueva version no respondio" >&2; exit 1
+      - name: Registrar el despliegue en OpenObserve
+        if: ${{ !cancelled() }}
+        env:
+          OPENOBSERVE_URL: ${{ secrets.OPENOBSERVE_URL }}
+          OPENOBSERVE_USER: ${{ secrets.OPENOBSERVE_USER }}
+          OPENOBSERVE_PASSWORD: ${{ secrets.OPENOBSERVE_PASSWORD }}
+          MENSAJE_COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          inicio="${{ steps.ssh.outputs.inicio }}"
+          python scripts/reportar_pipeline.py despliegue --resultado "${{ job.status }}" \
+            --servidor "$URL_PUBLICA" --duracion $(( $(date +%s) - ${inicio:-$(date +%s)} ))

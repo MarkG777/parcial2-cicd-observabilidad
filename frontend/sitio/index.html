@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistema de usuarios</title>
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>Sistema de usuarios</h1>
+    <div id="sesion" class="oculto">
+      <span data-testid="usuario-actual" id="usuario-actual"></span>
+      <button type="button" id="salir" data-testid="boton-salir" class="secundario">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="aviso" data-testid="aviso" role="status" class="aviso oculto"></p>
+
+    <!-- Inicio de sesion -->
+    <section id="vista-login" class="tarjeta angosta oculto" data-testid="vista-login">
+      <h2>Iniciar sesión</h2>
+      <form id="form-login" novalidate>
+        <label for="login-email">Correo</label>
+        <input id="login-email" data-testid="login-email" type="email" autocomplete="username" required>
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" data-testid="login-password" type="password" autocomplete="current-password" required>
+        <button type="submit" data-testid="login-enviar">Entrar</button>
+      </form>
+      <p>¿No tienes cuenta? <a href="#registro" data-testid="ir-registro">Regístrate</a></p>
+    </section>
+
+    <!-- Registro -->
+    <section id="vista-registro" class="tarjeta angosta oculto" data-testid="vista-registro">
+      <h2>Crear cuenta</h2>
+      <form id="form-registro" novalidate>
+        <label for="registro-nombre">Nombre completo</label>
+        <input id="registro-nombre" data-testid="registro-nombre" type="text" maxlength="80" autocomplete="name" required>
+        <label for="registro-email">Correo</label>
+        <input id="registro-email" data-testid="registro-email" type="email" autocomplete="email" required>
+        <label for="registro-password">Contraseña (mínimo 8, con letra y número)</label>
+        <input id="registro-password" data-testid="registro-password" type="password" autocomplete="new-password" required>
+        <label for="registro-confirmar">Confirmar contraseña</label>
+        <input id="registro-confirmar" data-testid="registro-confirmar" type="password" autocomplete="new-password" required>
+        <button type="submit" data-testid="registro-enviar">Registrarme</button>
+      </form>
+      <p>¿Ya tienes cuenta? <a href="#login" data-testid="ir-login">Inicia sesión</a></p>
+    </section>
+
+    <!-- Perfil (usuario sin rol de administrador) -->
+    <section id="vista-perfil" class="tarjeta angosta oculto" data-testid="vista-perfil">
+      <h2>Mi perfil</h2>
+      <dl>
+        <dt>Nombre</dt><dd id="perfil-nombre" data-testid="perfil-nombre"></dd>
+        <dt>Correo</dt><dd id="perfil-email" data-testid="perfil-email"></dd>
+        <dt>Rol</dt><dd id="perfil-rol" data-testid="perfil-rol"></dd>
+      </dl>
+    </section>
+
+    <!-- CRUD de usuarios (administrador) -->
+    <section id="vista-usuarios" class="oculto" data-testid="vista-usuarios">
+      <div class="tarjeta">
+        <h2 id="titulo-formulario" data-testid="titulo-formulario">Nuevo usuario</h2>
+        <form id="form-usuario" class="rejilla" novalidate>
+          <input type="hidden" id="usuario-id">
+          <div>
+            <label for="usuario-nombre">Nombre completo</label>
+            <input id="usuario-nombre" data-testid="usuario-nombre" type="text" maxlength="80">
+          </div>
+          <div>
+            <label for="usuario-email">Correo</label>
+            <input id="usuario-email" data-testid="usuario-email" type="email">
+          </div>
+          <div>
+            <label for="usuario-password">Contraseña</label>
+            <input id="usuario-password" data-testid="usuario-password" type="password" autocomplete="new-password">
+            <small id="ayuda-password"></small>
+          </div>
+          <div>
+            <label for="usuario-rol">Rol</label>
+            <select id="usuario-rol" data-testid="usuario-rol">
+              <option value="usuario">usuario</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <div class="acciones">
+            <button type="submit" data-testid="usuario-guardar" id="usuario-guardar">Crear usuario</button>
+            <button type="button" data-testid="usuario-cancelar" id="usuario-cancelar" class="secundario oculto">Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Usuarios <span id="total" data-testid="total-usuarios"></span></h2>
+        <form id="form-buscar" class="fila">
+          <input id="buscar" data-testid="buscar" type="search" placeholder="Buscar por nombre o correo" aria-label="Buscar por nombre o correo">
+          <button type="submit" data-testid="boton-buscar">Buscar</button>
+          <button type="button" data-testid="boton-limpiar" id="limpiar" class="secundario">Limpiar</button>
+        </form>
+        <div class="desplazable">
+          <table>
+            <thead><tr><th>ID</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acciones</th></tr></thead>
+            <tbody id="filas" data-testid="filas-usuarios"></tbody>
+          </table>
+        </div>
+        <p id="sin-resultados" data-testid="sin-resultados" class="oculto">No hay usuarios que coincidan.</p>
+        <div class="fila">
+          <button type="button" id="anterior" data-testid="pagina-anterior" class="secundario">Anterior</button>
+          <span id="pagina" data-testid="pagina"></span>
+          <button type="button" id="siguiente" data-testid="pagina-siguiente" class="secundario">Siguiente</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

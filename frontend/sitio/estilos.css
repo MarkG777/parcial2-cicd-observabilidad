@@ -1,0 +1,27 @@
+:root { --azul: #1f3a63; --gris: #f3f5f8; --borde: #d5dbe4; --texto: #1c2430; --rojo: #9b2c2c; --verde: #1e6b45; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--gris); color: var(--texto); }
+.barra { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .8rem 1.5rem; background: var(--azul); color: #fff; }
+.barra h1 { margin: 0; font-size: 1.2rem; }
+main { max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; }
+.tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 1.2rem; margin-bottom: 1.2rem; }
+.angosta { max-width: 420px; margin-left: auto; margin-right: auto; }
+.tarjeta h2 { margin-top: 0; font-size: 1.1rem; }
+label { display: block; margin: .6rem 0 .25rem; font-size: .9rem; }
+input, select { width: 100%; padding: .55rem; border: 1px solid var(--borde); border-radius: 5px; font-size: 1rem; }
+button { margin-top: .8rem; padding: .55rem 1rem; border: 0; border-radius: 5px; background: var(--azul); color: #fff; font-size: .95rem; cursor: pointer; }
+button.secundario { background: #5d6b7e; }
+button.peligro { background: var(--rojo); }
+button:disabled { opacity: .45; cursor: default; }
+td button { margin: 0 .3rem 0 0; padding: .3rem .6rem; font-size: .85rem; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 1rem; }
+.rejilla .acciones { display: flex; gap: .5rem; align-items: end; }
+.fila { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.fila input { flex: 1; margin-top: .8rem; min-width: 180px; }
+.desplazable { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: .8rem; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--borde); font-size: .92rem; }
+.aviso { padding: .7rem 1rem; border-radius: 6px; border: 1px solid; white-space: pre-line; }
+.aviso.ok { background: #e8f4ee; border-color: var(--verde); color: var(--verde); }
+.aviso.error { background: #fbecec; border-color: var(--rojo); color: var(--rojo); }
+.oculto { display: none !important; }
